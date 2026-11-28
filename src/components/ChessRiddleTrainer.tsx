@@ -18,7 +18,7 @@ import {
   Cpu,
   ExternalLink,
   Sparkles,
-  Send,
+  Calendar,
   Layers,
   Undo2,
   Compass,
@@ -213,6 +213,19 @@ function formatEval(cp: number, mateIn?: number | null): string {
   return `${pawns >= 0 ? "+" : ""}${pawns.toFixed(1)}`;
 }
 
+function formatPuzzleDate(unixSec: number): string {
+  if (!unixSec) return "—";
+  try {
+    return new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).format(new Date(unixSec * 1000));
+  } catch {
+    return "—";
+  }
+}
+
 function evalToWhitePercent(cp: number): number {
   const clamped = Math.max(-1000, Math.min(1000, cp));
   const pct = 50 + 45 * Math.tanh(clamped / 380);
@@ -276,7 +289,6 @@ export function ChessRiddleTrainer({
   const [wrongAttempts, setWrongAttempts] = useState(0);
   const [hintLevel, setHintLevel] = useState<0 | 1 | 2>(0);
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
-  const [sanInput, setSanInput] = useState("");
   const [playedHistoryUci, setPlayedHistoryUci] = useState<string[]>([]);
   const [replayPly, setReplayPly] = useState<number | null>(null);
   const [pinnedSolvedId, setPinnedSolvedId] = useState<string | null>(null);
@@ -363,7 +375,6 @@ export function ChessRiddleTrainer({
       setWrongAttempts(0);
       setHintLevel(0);
       setSelectedSquare(null);
-      setSanInput("");
       setPlayedHistoryUci([]);
       setReplayPly(null);
       setBlindfoldRevealedBoard(false);
@@ -550,7 +561,6 @@ export function ChessRiddleTrainer({
       }
       setExploreHistory((prev) => [...prev, { fen: nextFen, san: moved.san, uci }]);
       setSelectedSquare(null);
-      setSanInput("");
       triggerExploreEval(nextFen);
       return true;
     },
@@ -617,7 +627,6 @@ export function ChessRiddleTrainer({
       setPlayedHistoryUci((prev) => [...prev, uci]);
       setSelectedSquare(null);
       setHintLevel(0);
-      setSanInput("");
 
       if (nextStep >= puzzle.solutionUci.length) {
         setStepIndex(nextStep);
@@ -779,78 +788,6 @@ export function ChessRiddleTrainer({
       isBlindfoldActive,
     ]
   );
-
-  const handleSanSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activePuzzle || status === "engine_thinking") return;
-    const raw = sanInput.trim();
-    if (!raw) return;
-
-    if (isFinished) {
-      let ok = makeExploreMove(raw);
-      if (!ok && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(raw.toLowerCase())) {
-        const u = raw.toLowerCase();
-        ok = makeExploreMove({
-          from: u.slice(0, 2),
-          to: u.slice(2, 4),
-          promotion: u.length > 4 ? u[4] : undefined,
-        });
-      }
-      if (!ok) {
-        setFeedback({
-          tone: "error",
-          text: `Lance inválido "${raw}" na posição atual de exploração.`,
-        });
-      }
-      return;
-    }
-
-    const board = new Chess(virtualFen);
-    let moved = null;
-    try {
-      moved = board.move(raw);
-    } catch {
-      if (/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(raw.toLowerCase())) {
-        try {
-          const u = raw.toLowerCase();
-          moved = board.move({
-            from: u.slice(0, 2),
-            to: u.slice(2, 4),
-            promotion: u.length > 4 ? u[4] : undefined,
-          });
-        } catch {
-          moved = null;
-        }
-      }
-    }
-
-    if (!moved) {
-      setFeedback({
-        tone: "error",
-        text: `Lance inválido "${raw}" nesta posição. Use notação SAN (ex: Nxf7, Qh5+, O-O) ou coordenadas (ex: g5f7).`,
-      });
-      return;
-    }
-
-    const attemptedUci = `${moved.from}${moved.to}${moved.promotion ?? ""}`;
-    const expectedUci = activePuzzle.solutionUci[stepIndex];
-
-    if (attemptedUci === expectedUci) {
-      applyExpectedMoveAndReply(activePuzzle, stepIndex, board);
-    } else if (stepIndex === 0 && attemptedUci === activePuzzle.userMistakeUci) {
-      setWrongAttempts((n) => n + 1);
-      setFeedback({
-        tone: "warning",
-        text: `${moved.san} foi exatamente o erro cometido na partida (-${activePuzzle.cpLoss} cp). Tente outra ideia!`,
-      });
-    } else {
-      setWrongAttempts((n) => n + 1);
-      setFeedback({
-        tone: "error",
-        text: `${moved.san} é legal, mas não faz parte da linha principal. Recalcule as respostas do oponente.`,
-      });
-    }
-  };
 
   const handleRevealSolution = () => {
     if (!activePuzzle) return;
@@ -1307,6 +1244,31 @@ export function ChessRiddleTrainer({
               </div>
             )}
 
+            {/* Compact Mobile Match Strip right above the board */}
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0b1017] px-3 py-2 text-xs lg:hidden">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                    activePuzzle.userColor === "white"
+                      ? "bg-slate-100 text-slate-900"
+                      : "bg-slate-800 text-slate-200 ring-1 ring-slate-600"
+                  }`}
+                >
+                  {activePuzzle.userColor === "white" ? "Brancas" : "Pretas"}
+                </span>
+                <span className="font-mono-chess text-[11px] font-semibold text-cyan-300">
+                  {activePuzzle.eco}
+                </span>
+                <span className="truncate text-[11px] text-slate-300">
+                  vs. {activePuzzle.opponentUsername}
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 font-mono-chess text-[11px] text-slate-400">
+                <Calendar className="h-3 w-3 text-slate-500" />
+                {isWarmup ? "Prévia" : formatPuzzleDate(activePuzzle.endTime)}
+              </span>
+            </div>
+
             <div className="flex items-stretch gap-2.5">
               {/* Stockfish Evaluation Bar */}
               <div
@@ -1370,31 +1332,74 @@ export function ChessRiddleTrainer({
               </div>
             )}
 
-            {/* SAN / Mental Move Input (works in both Solving and Free Exploration!) */}
-            <form onSubmit={handleSanSubmit} className="mt-3 flex items-center gap-2">
-              <input
-                type="text"
-                value={sanInput}
-                onChange={(e) => setSanInput(e.target.value)}
-                disabled={status === "engine_thinking"}
-                placeholder={
-                  isFinished
-                    ? "Mova peças livremente ou digite SAN para explorar (ex: Qh5+, Nf6)..."
-                    : isBlindfoldActive
-                    ? "Digite seu próximo lance calculado (ex: Nxf7, Qh5+, O-O)..."
-                    : "Ou digite o lance em SAN / UCI (ex: Nxf7, d5, g5f7)..."
-                }
-                className="flex-1 rounded-xl border border-slate-700/80 bg-[#0a0f16] px-3 py-2 font-mono-chess text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none disabled:opacity-40"
-              />
-              <button
-                type="submit"
-                disabled={status === "engine_thinking" || !sanInput.trim()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500/20 px-3.5 py-2 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-500/40 transition hover:bg-cyan-500/30 disabled:opacity-40"
-              >
-                <Send className="h-3.5 w-3.5" />
-                Executar
-              </button>
-            </form>
+            {/* Quick Board Control Bar directly below the board (easy thumb access on mobile!) */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-[#0b1017] p-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={status !== "playing"}
+                  onClick={() => setHintLevel((h) => (h < 2 ? ((h + 1) as 1 | 2) : 2))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 disabled:opacity-40"
+                  title="Pedir dica"
+                >
+                  <Lightbulb className="h-3.5 w-3.5" />
+                  <span>
+                    {hintLevel === 0 ? "Dica" : hintLevel === 1 ? "Seta" : "Ativa"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => resetPuzzleState(activePuzzle)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-800"
+                  title="Reiniciar posição"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Reiniciar</span>
+                </button>
+
+                {status === "playing" && (
+                  <button
+                    type="button"
+                    onClick={handleRevealSolution}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs font-medium text-slate-400 transition hover:border-rose-500/40 hover:text-rose-300"
+                    title="Ver solução"
+                  >
+                    Solução
+                  </button>
+                )}
+              </div>
+
+              {filteredPuzzles.length > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={filteredPuzzles.length <= 1}
+                    onClick={() => goToDifferentGame(-1)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 p-2 text-slate-300 transition hover:bg-slate-800 disabled:opacity-35"
+                    title="Partida anterior"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={filteredPuzzles.length <= 1}
+                    onClick={() => goToDifferentGame(1)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-md shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <span>
+                      {filteredPuzzles.length <= 1
+                        ? "Único"
+                        : distinctGamesCount > 1
+                        ? "Próxima Partida"
+                        : "Próximo"}
+                    </span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Right: Context, Progress, Feedback, Variation Tree */}
@@ -1443,12 +1448,18 @@ export function ChessRiddleTrainer({
                 <h3 className="mt-2.5 text-sm font-bold text-slate-100">
                   {activePuzzle.openingName}
                 </h3>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  Lance {activePuzzle.moveNumber} vs.{" "}
-                  <strong className="text-slate-200">{activePuzzle.opponentUsername}</strong> (
-                  {activePuzzle.opponentRating}) • Família:{" "}
-                  <span className="text-slate-300">{activePuzzle.openingFamily}</span>
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+                  <span className="inline-flex items-center gap-1 rounded bg-slate-800/80 px-1.5 py-0.5 font-mono-chess text-[11px] text-slate-200">
+                    <Calendar className="h-3 w-3 text-emerald-400" />
+                    {isWarmup ? "Prévia" : formatPuzzleDate(activePuzzle.endTime)}
+                  </span>
+                  <span>
+                    Lance {activePuzzle.moveNumber} vs.{" "}
+                    <strong className="text-slate-200">{activePuzzle.opponentUsername}</strong> (
+                    {activePuzzle.opponentRating}) •{" "}
+                    <span className="text-slate-300">{activePuzzle.openingFamily}</span>
+                  </span>
+                </div>
 
                 {/* Progress Steps Indicator */}
                 <div className="mt-3.5">
@@ -1607,8 +1618,8 @@ export function ChessRiddleTrainer({
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
+            {/* Action Buttons (desktop right column; mobile uses the Quick Board Bar right below the board) */}
+            <div className="hidden flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3 lg:flex">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
