@@ -54,36 +54,153 @@ interface LiveExploreEval {
   loading: boolean;
 }
 
-const WARMUP_PUZZLE: TacticalPuzzle = {
-  id: "warmup-chessriddle-preview",
-  gameId: "warmup",
-  gameUrl: "https://www.chess.com",
-  endTime: Math.floor(Date.now() / 1000),
-  timeClass: "rapid",
-  eco: "C57",
-  openingName: "Prévia Interativa — Ataque Fried Liver (5 semi-lances)",
-  openingFamily: "Abertura Italiana",
-  userColor: "white",
-  opponentUsername: "Treino Modelo",
-  opponentRating: 1800,
-  moveNumber: 6,
-  ply: 11,
-  // Classic Fried Liver: 6. Nxf7! Kxf7 7. Qf3+ Ke6 8. Nc3
-  fen: "r1bqkb1r/ppp2ppp/2n5/3np1N1/2B5/8/PPPP1PPP/RNBQK2R w KQkq - 0 6",
-  blindfoldStartFen: "r1bqkb1r/ppp2ppp/2n2n2/3pp1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5",
-  hiddenMovesSan: ["exd5", "Nxd5"],
-  hiddenMovesUci: ["e4d5", "f6d5"],
-  userMistakeSan: "d3",
-  userMistakeUci: "d2d3",
-  cpLoss: 235,
-  severity: "blunder",
-  evalBeforeWhiteCp: 220,
-  evalAfterMistakeWhiteCp: -15,
-  evalBestWhiteCp: 220,
-  mateIn: null,
-  solutionUci: ["g5f7", "e8f7", "d1f3", "f7e6", "b1c3"],
-  solutionSan: ["Nxf7", "Kxf7", "Qf3+", "Ke6", "Nc3"],
-};
+const WARMUP_PUZZLES: TacticalPuzzle[] = [
+  {
+    id: "warmup-italian-fried-liver",
+    gameId: "warmup-game-1",
+    gameUrl: "https://www.chess.com",
+    endTime: Math.floor(Date.now() / 1000),
+    timeClass: "rapid",
+    eco: "C57",
+    openingName: "Prévia #1 — Ataque Fried Liver (5 semi-lances)",
+    openingFamily: "Abertura Italiana",
+    userColor: "white",
+    opponentUsername: "Treino Modelo",
+    opponentRating: 1800,
+    moveNumber: 6,
+    ply: 11,
+    fen: "r1bqkb1r/ppp2ppp/2n5/3np1N1/2B5/8/PPPP1PPP/RNBQK2R w KQkq - 0 6",
+    blindfoldStartFen: "r1bqkb1r/ppp2ppp/2n2n2/3pp1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5",
+    hiddenMovesSan: ["exd5", "Nxd5"],
+    hiddenMovesUci: ["e4d5", "f6d5"],
+    userMistakeSan: "d3",
+    userMistakeUci: "d2d3",
+    cpLoss: 235,
+    severity: "blunder",
+    evalBeforeWhiteCp: 220,
+    evalAfterMistakeWhiteCp: -15,
+    evalBestWhiteCp: 220,
+    mateIn: null,
+    solutionUci: ["g5f7", "e8f7", "d1f3", "f7e6", "b1c3"],
+    solutionSan: ["Nxf7", "Kxf7", "Qf3+", "Ke6", "Nc3"],
+  },
+  {
+    id: "warmup-sicilian-knight-fork",
+    gameId: "warmup-game-2",
+    gameUrl: "https://www.chess.com",
+    endTime: Math.floor(Date.now() / 1000) - 3600,
+    timeClass: "blitz",
+    eco: "B32",
+    openingName: "Prévia #2 — Golpe Tático na Siciliana (3 semi-lances)",
+    openingFamily: "Defesa Siciliana",
+    userColor: "white",
+    opponentUsername: "Treino Modelo",
+    opponentRating: 1850,
+    moveNumber: 11,
+    ply: 21,
+    fen: "r1b2rk1/1pQpqpp1/p1n2n1p/4p1B1/4P3/2N5/PPP2PPP/R3KB1R w KQ - 0 11",
+    blindfoldStartFen: "r1b2rk1/1pQpqppp/p1n2n2/4p3/4P3/2N5/PPP2PPP/R1B1KB1R w KQ - 5 10",
+    hiddenMovesSan: ["Bg5", "h6"],
+    hiddenMovesUci: ["c1g5", "h7h6"],
+    userMistakeSan: "Be3",
+    userMistakeUci: "g5e3",
+    cpLoss: 210,
+    severity: "blunder",
+    evalBeforeWhiteCp: 280,
+    evalAfterMistakeWhiteCp: 70,
+    evalBestWhiteCp: 280,
+    mateIn: null,
+    solutionUci: ["c3d5", "e7e6", "g5f6"],
+    solutionSan: ["Nd5", "Qe6", "Bxf6"],
+  },
+  {
+    id: "warmup-carokann-tactic",
+    gameId: "warmup-game-3",
+    gameUrl: "https://www.chess.com",
+    endTime: Math.floor(Date.now() / 1000) - 7200,
+    timeClass: "rapid",
+    eco: "B12",
+    openingName: "Prévia #3 — Desvio Tático na Caro-Kann (3 semi-lances)",
+    openingFamily: "Defesa Caro-Kann",
+    userColor: "black",
+    opponentUsername: "Treino Modelo",
+    opponentRating: 1780,
+    moveNumber: 15,
+    ply: 30,
+    fen: "r4rk1/pp2bppp/1q2p3/3pPn2/1n1P4/1NR1BN2/PP1Q1PPP/R5K1 b - - 10 15",
+    blindfoldStartFen: "r3k2r/pp2bppp/1q2p3/3pPn2/1n1P4/1N2BN2/PP1Q1PPP/R1R3K1 b kq - 8 14",
+    hiddenMovesSan: ["O-O", "Rc3"],
+    hiddenMovesUci: ["e8g8", "c1c3"],
+    userMistakeSan: "Rfc8",
+    userMistakeUci: "f8c8",
+    cpLoss: 190,
+    severity: "mistake",
+    evalBeforeWhiteCp: -260,
+    evalAfterMistakeWhiteCp: -70,
+    evalBestWhiteCp: -260,
+    mateIn: null,
+    solutionUci: ["b4a2", "a1a2", "b6b3"],
+    solutionSan: ["Nxa2", "Rxa2", "Qxb3"],
+  },
+  {
+    id: "warmup-queens-gambit-trap",
+    gameId: "warmup-game-4",
+    gameUrl: "https://www.chess.com",
+    endTime: Math.floor(Date.now() / 1000) - 10800,
+    timeClass: "rapid",
+    eco: "D31",
+    openingName: "Prévia #4 — Armadilha do Gambito da Dama (5 semi-lances)",
+    openingFamily: "Gambito da Dama",
+    userColor: "white",
+    opponentUsername: "Treino Modelo",
+    opponentRating: 1820,
+    moveNumber: 7,
+    ply: 13,
+    fen: "r1bqkb1r/pppn1ppp/8/3n2B1/3P4/8/PP2PPPP/R2QKBNR w KQkq - 0 7",
+    blindfoldStartFen: "r1bqkb1r/pppn1ppp/5n2/3p2B1/3P4/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6",
+    hiddenMovesSan: ["Nxd5", "Nxd5"],
+    hiddenMovesUci: ["c3d5", "f6d5"],
+    userMistakeSan: "e4",
+    userMistakeUci: "e2e4",
+    cpLoss: 240,
+    severity: "blunder",
+    evalBeforeWhiteCp: 160,
+    evalAfterMistakeWhiteCp: -80,
+    evalBestWhiteCp: 160,
+    mateIn: null,
+    solutionUci: ["g5d8", "f8b4", "d1d2", "b4d2", "e1d2"],
+    solutionSan: ["Bxd8", "Bb4+", "Qd2", "Bxd2+", "Kxd2"],
+  },
+  {
+    id: "warmup-benoni-central-break",
+    gameId: "warmup-game-5",
+    gameUrl: "https://www.chess.com",
+    endTime: Math.floor(Date.now() / 1000) - 14400,
+    timeClass: "blitz",
+    eco: "A65",
+    openingName: "Prévia #5 — Golpe Tático na Defesa Benoni (5 semi-lances)",
+    openingFamily: "Defesa Benoni",
+    userColor: "black",
+    opponentUsername: "Treino Modelo",
+    opponentRating: 1900,
+    moveNumber: 13,
+    ply: 26,
+    fen: "rnb1r1k1/pp3pbp/1q4p1/2pPP1B1/6n1/2N2N2/PP2B1PP/R2Q1RK1 b - - 4 13",
+    blindfoldStartFen: "rnbqr1k1/pp3pbp/6p1/2pPP1B1/6n1/2N2N2/PP2B1PP/R2QK2R b KQ - 2 12",
+    hiddenMovesSan: ["Qb6", "O-O"],
+    hiddenMovesUci: ["d8b6", "e1g1"],
+    userMistakeSan: "Nxe5",
+    userMistakeUci: "g4e5",
+    cpLoss: 310,
+    severity: "blunder",
+    evalBeforeWhiteCp: -340,
+    evalAfterMistakeWhiteCp: -30,
+    evalBestWhiteCp: -340,
+    mateIn: null,
+    solutionUci: ["c5c4", "g1h1", "g4f2", "f1f2", "b6f2"],
+    solutionSan: ["c4+", "Kh1", "Nf2+", "Rxf2", "Qxf2"],
+  },
+];
 
 type TrainerStatus = "playing" | "engine_thinking" | "solved" | "revealed";
 
@@ -147,7 +264,7 @@ export function ChessRiddleTrainer({
   // Active puzzle interaction state
   const [currentIndex, setCurrentIndex] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
-  const [virtualFen, setVirtualFen] = useState<string>(WARMUP_PUZZLE.fen);
+  const [virtualFen, setVirtualFen] = useState<string>(WARMUP_PUZZLES[0].fen);
   const [status, setStatus] = useState<TrainerStatus>("playing");
   const [feedback, setFeedback] = useState<{
     tone: "neutral" | "success" | "error" | "warning";
@@ -174,34 +291,38 @@ export function ChessRiddleTrainer({
 
   const isFinished = status === "solved" || status === "revealed";
 
-  // Unique opening families present in puzzles
+  const isWarmup = puzzles.length === 0;
+  const sourcePuzzles = useMemo(
+    () => (puzzles.length > 0 ? puzzles : WARMUP_PUZZLES),
+    [puzzles]
+  );
+
+  // Unique opening families present in current pool (real or warmup preview)
   const openingFamilies = useMemo(() => {
     const map = new Map<string, number>();
-    for (const p of puzzles) {
+    for (const p of sourcePuzzles) {
       map.set(p.openingFamily, (map.get(p.openingFamily) ?? 0) + 1);
     }
     return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
-  }, [puzzles]);
+  }, [sourcePuzzles]);
 
   // Filtered puzzle pool
   const filteredPuzzles = useMemo(() => {
-    return puzzles.filter((p) => {
+    return sourcePuzzles.filter((p) => {
       if (openingFilter !== "all" && p.openingFamily !== openingFilter) return false;
       if (severityFilter !== "all" && p.severity !== severityFilter) return false;
       if (colorFilter !== "all" && p.userColor !== colorFilter) return false;
       if (hideSolved && solvedIds.includes(p.id) && p.id !== pinnedSolvedId) return false;
       return true;
     });
-  }, [puzzles, openingFilter, severityFilter, colorFilter, hideSolved, solvedIds, pinnedSolvedId]);
+  }, [sourcePuzzles, openingFilter, severityFilter, colorFilter, hideSolved, solvedIds, pinnedSolvedId]);
 
   const distinctGamesCount = useMemo(() => {
     return new Set(filteredPuzzles.map((p) => p.gameId)).size;
   }, [filteredPuzzles]);
 
-  const isWarmup = filteredPuzzles.length === 0 && puzzles.length === 0;
-  const activePuzzle: TacticalPuzzle | null = isWarmup
-    ? WARMUP_PUZZLE
-    : filteredPuzzles[currentIndex] ?? filteredPuzzles[0] ?? null;
+  const activePuzzle: TacticalPuzzle | null =
+    filteredPuzzles[currentIndex] ?? filteredPuzzles[0] ?? null;
 
   // Sync external selectedPuzzleId if requested (e.g. clicked from GamesExplorer)
   useEffect(() => {
@@ -507,7 +628,7 @@ export function ChessRiddleTrainer({
           tone: "success",
           text: `Linha completa calculada com precisão! (${puzzle.solutionSan.join(" ")}) — Tabuleiro liberado para exploração livre.`,
         });
-        if (puzzle.id !== WARMUP_PUZZLE.id) {
+        if (!puzzle.id.startsWith("warmup-")) {
           setPinnedSolvedId(puzzle.id);
           onPuzzleSolved(puzzle.id);
         }
@@ -549,7 +670,7 @@ export function ChessRiddleTrainer({
             tone: "success",
             text: `Variante completa! (${puzzle.solutionSan.join(" ")}) — Tabuleiro liberado para você testar linhas alternativas.`,
           });
-          if (puzzle.id !== WARMUP_PUZZLE.id) {
+          if (!puzzle.id.startsWith("warmup-")) {
             onPuzzleSolved(puzzle.id);
           }
         } else {
@@ -962,7 +1083,10 @@ export function ChessRiddleTrainer({
             aria-label="Filtrar por abertura"
             className="rounded-lg border border-slate-700 bg-[#101620] px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:outline-none"
           >
-            <option value="all">Todas as Aberturas ({puzzles.length})</option>
+            <option value="all">
+              Todas as Aberturas ({sourcePuzzles.length}
+              {isWarmup ? " prévias" : ""})
+            </option>
             {openingFamilies.map(([fam, count]) => (
               <option key={fam} value={fam}>
                 {fam} ({count})
@@ -1012,13 +1136,14 @@ export function ChessRiddleTrainer({
           </label>
         </div>
 
-        {/* Navigation through filtered puzzles (always rotates across different games) */}
-        {!isWarmup && filteredPuzzles.length > 0 && (
+        {/* Navigation through filtered puzzles (always visible, rotates across different games) */}
+        {filteredPuzzles.length > 0 && (
           <div className="flex items-center gap-2">
             <button
               type="button"
+              disabled={filteredPuzzles.length <= 1}
               onClick={() => goToDifferentGame(-1)}
-              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:bg-slate-800"
+              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
               title="Desafio anterior (outra partida)"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -1031,8 +1156,9 @@ export function ChessRiddleTrainer({
             </span>
             <button
               type="button"
+              disabled={filteredPuzzles.length <= 1}
               onClick={() => goToDifferentGame(1)}
-              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:bg-slate-800"
+              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
               title="Próximo desafio (outra partida)"
             >
               <ChevronRight className="h-4 w-4" />
@@ -1069,8 +1195,8 @@ export function ChessRiddleTrainer({
                 <span className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 shrink-0 text-amber-400" />
                   {hasGames && !hasAnalyzedGames
-                    ? "Clique em Analisar com Stockfish para extrair posições reais das suas partidas!"
-                    : "Teste o tabuleiro interativo abaixo ou importe e analise suas partidas."}
+                    ? "Nenhuma partida analisada neste navegador ainda — clique em Analisar Agora para extrair seus erros reais (ou pratique os 5 desafios prévios abaixo)."
+                    : "Pratique os 5 desafios prévios ou importe e analise suas partidas."}
                 </span>
                 {hasGames && !isAnalyzing && (
                   <button
@@ -1518,13 +1644,16 @@ export function ChessRiddleTrainer({
                 )}
               </div>
 
-              {!isWarmup && filteredPuzzles.length > 1 && (
+              {filteredPuzzles.length > 0 && (
                 <button
                   type="button"
+                  disabled={filteredPuzzles.length <= 1}
                   onClick={() => goToDifferentGame(1)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  {distinctGamesCount > 1
+                  {filteredPuzzles.length <= 1
+                    ? "Único desafio neste filtro"
+                    : distinctGamesCount > 1
                     ? "Próximo Desafio (Outra Partida)"
                     : "Próximo Desafio"}
                   <ChevronRight className="h-4 w-4" />
