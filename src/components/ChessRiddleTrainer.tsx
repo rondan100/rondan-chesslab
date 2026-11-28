@@ -23,6 +23,7 @@ import {
   Undo2,
   Compass,
   FlaskConical,
+  BarChart2,
 } from "lucide-react";
 import type { PlayerColor, TacticalPuzzle } from "@/types/chess";
 import { getSharedStockfishClient } from "@/lib/stockfish-client";
@@ -269,10 +270,11 @@ export function ChessRiddleTrainer({
   const [colorFilter, setColorFilter] = useState<"all" | PlayerColor>("all");
   const [hideSolved, setHideSolved] = useState(false);
 
-  // Blindfold calculation toggles
+  // Blindfold & display toggles
   const [blindfoldHideRecent, setBlindfoldHideRecent] = useState(false);
   const [blindfoldFreezeBoard, setBlindfoldFreezeBoard] = useState(false);
   const [blindfoldRevealedBoard, setBlindfoldRevealedBoard] = useState(false);
+  const [showEvalBar, setShowEvalBar] = useState(false);
 
   // Active puzzle interaction state
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -974,6 +976,20 @@ export function ChessRiddleTrainer({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowEvalBar((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              showEvalBar
+                ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200 shadow-sm shadow-emerald-500/20"
+                : "border-slate-700/80 bg-[#0b1017] text-slate-300 hover:border-slate-600"
+            }`}
+            title="Exibir ou ocultar a barra vertical de avaliação do Stockfish"
+          >
+            <BarChart2 className="h-3.5 w-3.5" />
+            {showEvalBar ? "Ocultar Barrinha" : "Mostrar Barrinha"}
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setBlindfoldHideRecent((v) => !v);
               setBlindfoldRevealedBoard(false);
@@ -1270,29 +1286,31 @@ export function ChessRiddleTrainer({
             </div>
 
             <div className="flex items-stretch gap-2.5">
-              {/* Stockfish Evaluation Bar */}
-              <div
-                className="relative flex w-7 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-700 bg-slate-950"
-                title={`Avaliação Stockfish: ${formatEval(evalWhiteCp, evalMate)}`}
-              >
+              {/* Stockfish Evaluation Bar (hidden by default to avoid spoilers) */}
+              {showEvalBar && (
                 <div
-                  className="w-full bg-slate-800 transition-all duration-500"
-                  style={{ height: `${100 - whiteBarPct}%` }}
-                />
-                <div
-                  className="w-full bg-slate-100 transition-all duration-500"
-                  style={{ height: `${whiteBarPct}%` }}
-                />
-                <span
-                  className={`pointer-events-none absolute inset-x-0 text-center font-mono-chess text-[9px] font-bold ${
-                    evalWhiteCp >= 0
-                      ? "bottom-1.5 text-slate-900"
-                      : "top-1.5 text-slate-200"
-                  }`}
+                  className="relative flex w-7 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-700 bg-slate-950"
+                  title={`Avaliação Stockfish: ${formatEval(evalWhiteCp, evalMate)}`}
                 >
-                  {isFinished ? formatEval(evalWhiteCp, evalMate) : "?"}
-                </span>
-              </div>
+                  <div
+                    className="w-full bg-slate-800 transition-all duration-500"
+                    style={{ height: `${100 - whiteBarPct}%` }}
+                  />
+                  <div
+                    className="w-full bg-slate-100 transition-all duration-500"
+                    style={{ height: `${whiteBarPct}%` }}
+                  />
+                  <span
+                    className={`pointer-events-none absolute inset-x-0 text-center font-mono-chess text-[9px] font-bold ${
+                      evalWhiteCp >= 0
+                        ? "bottom-1.5 text-slate-900"
+                        : "top-1.5 text-slate-200"
+                    }`}
+                  >
+                    {formatEval(evalWhiteCp, evalMate)}
+                  </span>
+                </div>
+              )}
 
               {/* Interactive Board (touch-none improves mobile drag responsiveness) */}
               <div className="relative flex-1 touch-none overflow-hidden rounded-xl border border-slate-700/90 shadow-2xl shadow-black/50">
@@ -1335,6 +1353,19 @@ export function ChessRiddleTrainer({
             {/* Quick Board Control Bar directly below the board (easy thumb access on mobile!) */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-[#0b1017] p-2">
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowEvalBar((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-2 text-xs font-semibold transition ${
+                    showEvalBar
+                      ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
+                      : "border-slate-700 bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                  }`}
+                  title={showEvalBar ? "Ocultar barra de avaliação" : "Mostrar barra de avaliação"}
+                >
+                  <BarChart2 className="h-3.5 w-3.5" />
+                </button>
+
                 <button
                   type="button"
                   disabled={status !== "playing"}
