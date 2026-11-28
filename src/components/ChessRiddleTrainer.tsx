@@ -24,9 +24,18 @@ import {
   Compass,
   FlaskConical,
   BarChart2,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import type { PlayerColor, TacticalPuzzle } from "@/types/chess";
 import { getSharedStockfishClient } from "@/lib/stockfish-client";
+import {
+  loadSoundPreference,
+  playChessSound,
+  playMoveSound,
+  saveSoundPreference,
+  type SoundMoveLike,
+} from "@/lib/chess-sounds";
 
 interface ChessRiddleTrainerProps {
   puzzles: TacticalPuzzle[];
@@ -275,6 +284,22 @@ export function ChessRiddleTrainer({
   const [blindfoldFreezeBoard, setBlindfoldFreezeBoard] = useState(false);
   const [blindfoldRevealedBoard, setBlindfoldRevealedBoard] = useState(false);
   const [showEvalBar, setShowEvalBar] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+
+  useEffect(() => {
+    setSoundEnabled(loadSoundPreference());
+  }, []);
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      saveSoundPreference(next);
+      if (next) {
+        playChessSound("move", true);
+      }
+      return next;
+    });
+  }, []);
 
   // Active puzzle interaction state
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -563,15 +588,17 @@ export function ChessRiddleTrainer({
       }
       setExploreHistory((prev) => [...prev, { fen: nextFen, san: moved.san, uci }]);
       setSelectedSquare(null);
+      playMoveSound(moved, soundEnabled);
       triggerExploreEval(nextFen);
       return true;
     },
-    [activePuzzle, isFinished, displayedFen, exploreBaseFen, triggerExploreEval]
+    [activePuzzle, isFinished, displayedFen, exploreBaseFen, soundEnabled, triggerExploreEval]
   );
 
   const handleUndoExploreMove = useCallback(() => {
     setExploreHistory((prev) => {
       if (prev.length === 0) return prev;
+      playChessSound("move", soundEnabled);
       const next = prev.slice(0, -1);
       if (next.length > 0) {
         triggerExploreEval(next[next.length - 1].fen);
@@ -583,7 +610,7 @@ export function ChessRiddleTrainer({
       return next;
     });
     setSelectedSquare(null);
-  }, [exploreBaseFen, triggerExploreEval]);
+  }, [exploreBaseFen, soundEnabled, triggerExploreEval]);
 
   const handleTestRealMistake = useCallback(() => {
     if (!activePuzzle || !isFinished) return;
@@ -602,6 +629,7 @@ export function ChessRiddleTrainer({
       setExploreBaseFen(activePuzzle.fen);
       setExploreHistory([{ fen: nextFen, san: moved.san, uci }]);
       setSelectedSquare(null);
+      playMoveSound(moved, soundEnabled);
       triggerExploreEval(nextFen);
       setFeedback({
         tone: "warning",
@@ -610,18 +638,24 @@ export function ChessRiddleTrainer({
     } catch {
       // ignore invalid
     }
-  }, [activePuzzle, isFinished, triggerExploreEval]);
+  }, [activePuzzle, isFinished, soundEnabled, triggerExploreEval]);
 
   const handleSelectTreeNode = useCallback(
     (ply: number) => {
       clearExploreState();
       setReplayPly(ply);
+      playChessSound("move", soundEnabled);
     },
-    [clearExploreState]
+    [clearExploreState, soundEnabled]
   );
 
   const applyExpectedMoveAndReply = useCallback(
-    (puzzle: TacticalPuzzle, currentStep: number, currentBoard: Chess) => {
+    (
+      puzzle: TacticalPuzzle,
+      currentStep: number,
+      currentBoard: Chess,
+      userMove: SoundMoveLike
+    ) => {
       const uci = puzzle.solutionUci[currentStep];
       const nextStep = currentStep + 1;
       const newFenAfterUser = currentBoard.fen();
@@ -629,6 +663,7 @@ export function ChessRiddleTrainer({
       setPlayedHistoryUci((prev) => [...prev, uci]);
       setSelectedSquare(null);
       setHintLevel(0);
+      playMoveSound(userMove, soundEnabled);
 
       if (nextStep >= puzzle.solutionUci.length) {
         setStepIndex(nextStep);
@@ -639,6 +674,7 @@ export function ChessRiddleTrainer({
           tone: "success",
           text: `Linha completa calculada com precisão! (${puzzle.solutionSan.join(" ")}) — Tabuleiro liberado para exploração livre.`,
         });
+        setTimeout(() => playChessSound("solved", soundEnabled), 140);
         if (!puzzle.id.startsWith("warmup-")) {
           setPinnedSolvedId(puzzle.id);
           onPuzzleSolved(puzzle.id);
@@ -658,8 +694,9 @@ export function ChessRiddleTrainer({
 
       engineReplyTimerRef.current = setTimeout(() => {
         const replyBoard = new Chess(newFenAfterUser);
+        let replyMoved: SoundMoveLike | null = null;
         try {
-          replyBoard.move({
+          replyMoved = replyBoard.move({
             from: engineReplyUci.slice(0, 2),
             to: engineReplyUci.slice(2, 4),
             promotion: engineReplyUci.length > 4 ? engineReplyUci[4] : undefined,
@@ -667,6 +704,7 @@ export function ChessRiddleTrainer({
         } catch {
           // safety fallback
         }
+        playMoveSound(replyMoved ?? { san: engineReplySan }, soundEnabled);
 
         const stepAfterEngine = nextStep + 1;
         setVirtualFen(replyBoard.fen());
@@ -681,7 +719,9 @@ export function ChessRiddleTrainer({
             tone: "success",
             text: `Variante completa! (${puzzle.solutionSan.join(" ")}) — Tabuleiro liberado para você testar linhas alternativas.`,
           });
+          setTimeout(() => playChessSound("solved", soundEnabled), 150);
           if (!puzzle.id.startsWith("warmup-")) {
+            setPinnedSolvedId(puzzle.id);
             onPuzzleSolved(puzzle.id);
           }
         } else {
@@ -693,7 +733,7 @@ export function ChessRiddleTrainer({
         }
       }, 420);
     },
-    [onPuzzleSolved]
+    [onPuzzleSolved, soundEnabled]
   );
 
   const attemptUserMoveByCoords = useCallback(
@@ -724,9 +764,11 @@ export function ChessRiddleTrainer({
       const attemptedUci = `${moved.from}${moved.to}${moved.promotion ?? ""}`;
 
       if (attemptedUci === expectedUci) {
-        applyExpectedMoveAndReply(activePuzzle, stepIndex, board);
+        applyExpectedMoveAndReply(activePuzzle, stepIndex, board, moved);
         return true;
       }
+
+      playChessSound("wrong", soundEnabled);
 
       if (stepIndex === 0 && attemptedUci === activePuzzle.userMistakeUci) {
         setWrongAttempts((n) => n + 1);
@@ -744,7 +786,16 @@ export function ChessRiddleTrainer({
       });
       return false;
     },
-    [activePuzzle, isFinished, makeExploreMove, status, stepIndex, virtualFen, applyExpectedMoveAndReply]
+    [
+      activePuzzle,
+      isFinished,
+      makeExploreMove,
+      status,
+      stepIndex,
+      virtualFen,
+      applyExpectedMoveAndReply,
+      soundEnabled,
+    ]
   );
 
   const handlePieceDrop = useCallback(
@@ -1353,6 +1404,23 @@ export function ChessRiddleTrainer({
             {/* Quick Board Control Bar directly below the board (easy thumb access on mobile!) */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-[#0b1017] p-2">
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-2 text-xs font-semibold transition ${
+                    soundEnabled
+                      ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-300"
+                      : "border-slate-700 bg-slate-900 text-slate-500 hover:bg-slate-800 hover:text-slate-300"
+                  }`}
+                  title={soundEnabled ? "Silenciar sons das peças" : "Ativar sons das peças"}
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5" />
+                  )}
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setShowEvalBar((v) => !v)}
