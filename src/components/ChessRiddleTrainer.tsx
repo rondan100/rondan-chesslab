@@ -1716,60 +1716,6 @@ export function ChessRiddleTrainer({
                 </div>
               </div>
             </div>
-
-            {/* Action Buttons (desktop right column; mobile uses the Quick Board Bar right below the board) */}
-            <div className="hidden flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3 lg:flex">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={status !== "playing"}
-                  onClick={() => setHintLevel((h) => (h < 2 ? ((h + 1) as 1 | 2) : 2))}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 disabled:opacity-40"
-                >
-                  <Lightbulb className="h-3.5 w-3.5" />
-                  {hintLevel === 0
-                    ? "Dica (Peça)"
-                    : hintLevel === 1
-                    ? "Dica (Seta)"
-                    : "Seta Ativa"}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => resetPuzzleState(activePuzzle)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-800"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reiniciar
-                </button>
-
-                {status === "playing" && (
-                  <button
-                    type="button"
-                    onClick={handleRevealSolution}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-400 transition hover:border-rose-500/40 hover:text-rose-300"
-                  >
-                    Ver Solução
-                  </button>
-                )}
-              </div>
-
-              {filteredPuzzles.length > 0 && (
-                <button
-                  type="button"
-                  disabled={filteredPuzzles.length <= 1}
-                  onClick={() => goToDifferentGame(1)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  {filteredPuzzles.length <= 1
-                    ? "Único desafio neste filtro"
-                    : distinctGamesCount > 1
-                    ? "Próximo Desafio (Outra Partida)"
-                    : "Próximo Desafio"}
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              )}
-            </div>
           </div>
         </div>
       )}
