@@ -27,8 +27,10 @@ import {
   Volume2,
   VolumeX,
   Filter,
+  SkipBack,
+  History,
 } from "lucide-react";
-import type { PlayerColor, TacticalPuzzle } from "@/types/chess";
+import type { AnalyzedGame, PlayerColor, TacticalPuzzle } from "@/types/chess";
 import { getSharedStockfishClient } from "@/lib/stockfish-client";
 import {
   loadSoundPreference,
@@ -40,6 +42,7 @@ import {
 
 interface ChessRiddleTrainerProps {
   puzzles: TacticalPuzzle[];
+  analyzedMap: Record<string, AnalyzedGame>;
   solvedIds: string[];
   openingFilter: string;
   onOpeningFilterChange: (value: string) => void;
@@ -265,6 +268,7 @@ function uciListToSanPreview(fen: string, uciList: string[], maxPlies = 4): stri
 
 export function ChessRiddleTrainer({
   puzzles,
+  analyzedMap,
   solvedIds,
   openingFilter,
   onOpeningFilterChange,
@@ -649,6 +653,93 @@ export function ChessRiddleTrainer({
       playChessSound("move", soundEnabled);
     },
     [clearExploreState, soundEnabled]
+  );
+
+  // Actual moves played in the official Chess.com game starting from the critical position
+  const officialLineMoves = useMemo(() => {
+    if (!activePuzzle) return [];
+    const officialGame = analyzedMap[activePuzzle.gameId];
+    if (officialGame?.moves?.length) {
+      const startIdx = officialGame.moves.findIndex((m) => m.ply === activePuzzle.ply);
+      const safeStart = startIdx >= 0 ? startIdx : Math.max(0, activePuzzle.ply - 1);
+      const slice = officialGame.moves.slice(safeStart, safeStart + 6);
+      if (slice.length > 0) {
+        return slice.map((m) => ({
+          ply: m.ply,
+          moveNumber: m.moveNumber,
+          side: m.side,
+          san: m.san,
+          uci: m.uci,
+          fenAfter: m.fenAfter,
+        }));
+      }
+    }
+
+    // Fallback (e.g., warmup preview puzzles): compute FEN after the single mistake move
+    const board = new Chess(activePuzzle.fen);
+    const uci = activePuzzle.userMistakeUci;
+    if (uci && uci.length >= 4) {
+      try {
+        const moved = board.move({
+          from: uci.slice(0, 2),
+          to: uci.slice(2, 4),
+          promotion: uci.length > 4 ? uci[4] : undefined,
+        });
+        if (moved) {
+          return [
+            {
+              ply: activePuzzle.ply,
+              moveNumber: activePuzzle.moveNumber,
+              side: activePuzzle.userColor,
+              san: moved.san,
+              uci,
+              fenAfter: board.fen(),
+            },
+          ];
+        }
+      } catch {
+        // ignore invalid
+      }
+    }
+    return [];
+  }, [activePuzzle, analyzedMap]);
+
+  // Leave board completely free at the starting position of the puzzle (after finishing)
+  const handleFreeFromStart = useCallback(() => {
+    if (!activePuzzle || !isFinished) return;
+    clearExploreState();
+    setReplayPly(0);
+    playChessSound("move", soundEnabled);
+    setFeedback({
+      tone: "neutral",
+      text: "Tabuleiro livre na posição inicial! Mova qualquer peça para testar suas ideias ou compare com a partida oficial.",
+    });
+  }, [activePuzzle, isFinished, clearExploreState, soundEnabled]);
+
+  // Jump directly to any ply of what was actually played in the official game (still free to branch!)
+  const handleSelectOfficialPly = useCallback(
+    (endIdx: number) => {
+      if (!activePuzzle || !isFinished || officialLineMoves.length === 0) return;
+      const slice = officialLineMoves.slice(0, endIdx + 1);
+      if (slice.length === 0) return;
+      const history: ExploreMove[] = slice.map((m) => ({
+        fen: m.fenAfter,
+        san: m.san,
+        uci: m.uci,
+      }));
+      const last = slice[slice.length - 1];
+      setReplayPly(0);
+      setExploreBaseFen(activePuzzle.fen);
+      setExploreHistory(history);
+      setSelectedSquare(null);
+      playMoveSound({ san: last.san }, soundEnabled);
+      triggerExploreEval(last.fenAfter);
+      setFeedback({
+        tone: "warning",
+        text: `Partida oficial até ${last.moveNumber}${last.side === "white" ? "." : "..."} ${last.san}. Tabuleiro livre para testar desvios a partir daqui!`,
+      });
+    },
+    [activePuzzle, isFinished, officialLineMoves, soundEnabled, triggerExploreEval]
   );
 
   const applyExpectedMoveAndReply = useCallback(
@@ -1300,6 +1391,19 @@ export function ChessRiddleTrainer({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={handleFreeFromStart}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                      replayPly === 0 && exploreHistory.length === 0
+                        ? "border-violet-400/70 bg-violet-500/25 text-violet-100"
+                        : "border-violet-500/35 bg-violet-500/10 text-violet-200 hover:bg-violet-500/20"
+                    }`}
+                    title="Voltar à posição inicial do desafio com o tabuleiro livre para movimentar peças"
+                  >
+                    <SkipBack className="h-3 w-3" />
+                    Posição Inicial
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleTestRealMistake}
                     className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20"
                     title="Carrega o lance que você jogou na partida para testar a refutação"
@@ -1402,6 +1506,67 @@ export function ChessRiddleTrainer({
                     onSquareClick: handleSquareClick,
                   }}
                 />
+              </div>
+            </div>
+
+            {/* Official Game Moves Strip attached right below the board */}
+            <div className="mt-2.5 rounded-xl border border-rose-500/25 bg-[#0b1017] px-3 py-2 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 font-semibold text-rose-300">
+                    <History className="h-3.5 w-3.5 text-rose-400" />
+                    Partida oficial:
+                  </span>
+                  {!isFinished ? (
+                    <span className="text-slate-300">
+                      você jogou{" "}
+                      <strong className="font-mono-chess rounded bg-rose-500/15 px-1.5 py-0.5 text-rose-200">
+                        {activePuzzle.moveNumber}
+                        {activePuzzle.userColor === "white" ? "." : "..."} {activePuzzle.userMistakeSan}
+                      </strong>{" "}
+                      <span className="font-mono-chess text-rose-300/90">
+                        (-{activePuzzle.cpLoss} cp)
+                      </span>
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-1 font-mono-chess">
+                      {officialLineMoves.map((m, idx) => {
+                        const isSelectedOfficial =
+                          exploreBaseFen === activePuzzle.fen &&
+                          exploreHistory.length === idx + 1 &&
+                          exploreHistory[idx]?.uci === m.uci;
+                        return (
+                          <button
+                            key={`${m.ply}-${m.uci}`}
+                            type="button"
+                            onClick={() => handleSelectOfficialPly(idx)}
+                            className={`rounded px-1.5 py-0.5 text-[11px] transition ${
+                              isSelectedOfficial
+                                ? "bg-rose-500 font-bold text-white"
+                                : idx === 0
+                                ? "bg-rose-500/20 font-semibold text-rose-200 hover:bg-rose-500/35"
+                                : "bg-slate-800/90 text-slate-200 hover:bg-slate-700"
+                            }`}
+                            title="Clique para colocar esta posição da partida oficial no tabuleiro livre"
+                          >
+                            {m.side === "white"
+                              ? `${m.moveNumber}. `
+                              : idx === 0
+                              ? `${m.moveNumber}... `
+                              : ""}
+                            {m.san}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {!isWarmup && (
+                  <span className="font-mono-chess text-[10px] text-slate-500">
+                    {formatPuzzleDate(activePuzzle.endTime)}
+                  </span>
+                )}
               </div>
             </div>
 

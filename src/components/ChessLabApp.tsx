@@ -496,6 +496,7 @@ export function ChessLabApp() {
         <div ref={trainerSectionRef} className="scroll-mt-16">
           <ChessRiddleTrainer
             puzzles={allPuzzles}
+            analyzedMap={analyzedMap}
             solvedIds={solvedIds}
             openingFilter={trainerOpeningFilter}
             onOpeningFilterChange={setTrainerOpeningFilter}
