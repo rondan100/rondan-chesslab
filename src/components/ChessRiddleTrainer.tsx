@@ -26,6 +26,7 @@ import {
   BarChart2,
   Volume2,
   VolumeX,
+  Filter,
 } from "lucide-react";
 import type { PlayerColor, TacticalPuzzle } from "@/types/chess";
 import { getSharedStockfishClient } from "@/lib/stockfish-client";
@@ -278,6 +279,7 @@ export function ChessRiddleTrainer({
   const [severityFilter, setSeverityFilter] = useState<"all" | "blunder" | "mistake">("all");
   const [colorFilter, setColorFilter] = useState<"all" | PlayerColor>("all");
   const [hideSolved, setHideSolved] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   // Blindfold & display toggles
   const [blindfoldHideRecent, setBlindfoldHideRecent] = useState(false);
@@ -997,46 +999,76 @@ export function ChessRiddleTrainer({
     [filteredPuzzles, activePuzzle?.gameId, currentIndex, solvedIds, onSelectPuzzleId]
   );
 
+  const activeFiltersCount =
+    (openingFilter !== "all" ? 1 : 0) +
+    (severityFilter !== "all" ? 1 : 0) +
+    (colorFilter !== "all" ? 1 : 0) +
+    (hideSolved ? 1 : 0);
+
   return (
-    <section className="rounded-2xl border border-slate-800/90 bg-[#101620] p-4 shadow-xl shadow-black/30 sm:p-5">
-      {/* Header & Filters */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800/80 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/35">
-            <Brain className="h-5 w-5" />
+    <section className="rounded-2xl border border-slate-800/80 bg-[#101620]/95 p-3.5 shadow-xl shadow-black/30 sm:p-5">
+      {/* Ultra-clean Compact Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800/70 pb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30">
+            <Brain className="h-4 w-4" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-bold text-slate-100 sm:text-lg">
-                Modo Treino ChessRiddle — Cálculo Profundo
-              </h2>
-              {isWarmup && (
-                <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-500/30">
-                  Posição Prévia
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-bold text-slate-100 sm:text-base">
+              Treino de Cálculo
+            </h2>
+            {isWarmup ? (
+              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300 ring-1 ring-amber-500/30">
+                Prévia
+              </span>
+            ) : (
+              filteredPuzzles.length > 0 && (
+                <span className="rounded-md bg-slate-800/90 px-2 py-0.5 font-mono-chess text-[11px] text-slate-300">
+                  {currentIndex + 1}/{filteredPuzzles.length}
+                  <span className="hidden text-slate-500 sm:inline">
+                    {" "}• {distinctGamesCount} {distinctGamesCount === 1 ? "partida" : "partidas"}
+                  </span>
                 </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-400">
-              Execute a linha principal completa (3 a 5 semi-lances) extraída dos seus mistakes e
-              blunders (≥ 100 cp)
-            </p>
+              )
+            )}
           </div>
         </div>
 
-        {/* Blindfold Controls */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Mode & Filter Toggles */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+              showFilters || activeFiltersCount > 0
+                ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
+                : "border-slate-800 bg-[#0b1017] text-slate-300 hover:border-slate-700"
+            }`}
+            title="Filtrar por abertura, severidade ou cor"
+          >
+            <Filter className="h-3.5 w-3.5" />
+            <span>Filtros</span>
+            {activeFiltersCount > 0 && (
+              <span className="rounded-full bg-emerald-500 px-1.5 py-0.2 font-mono-chess text-[10px] font-bold text-slate-950">
+                {activeFiltersCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => setShowEvalBar((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
               showEvalBar
-                ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200 shadow-sm shadow-emerald-500/20"
-                : "border-slate-700/80 bg-[#0b1017] text-slate-300 hover:border-slate-600"
+                ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
+                : "border-slate-800 bg-[#0b1017] text-slate-300 hover:border-slate-700"
             }`}
             title="Exibir ou ocultar a barra vertical de avaliação do Stockfish"
           >
             <BarChart2 className="h-3.5 w-3.5" />
-            {showEvalBar ? "Ocultar Barrinha" : "Mostrar Barrinha"}
+            <span className="hidden sm:inline">
+              {showEvalBar ? "Ocultar Barrinha" : "Barrinha"}
+            </span>
           </button>
 
           <button
@@ -1045,15 +1077,15 @@ export function ChessRiddleTrainer({
               setBlindfoldHideRecent((v) => !v);
               setBlindfoldRevealedBoard(false);
             }}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
               blindfoldHideRecent
-                ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-200 shadow-sm shadow-cyan-500/20"
-                : "border-slate-700/80 bg-[#0b1017] text-slate-300 hover:border-slate-600"
+                ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-200"
+                : "border-slate-800 bg-[#0b1017] text-slate-300 hover:border-slate-700"
             }`}
-            title="Mostra o tabuleiro 2 semi-lances antes da posição crítica e exibe os últimos lances em notação"
+            title="Às cegas: oculta os últimos 2 semi-lances no tabuleiro"
           >
             <EyeOff className="h-3.5 w-3.5" />
-            Às Cegas: Ocultar Últimos Lances
+            <span className="hidden md:inline">Às Cegas</span>
           </button>
 
           <button
@@ -1062,114 +1094,101 @@ export function ChessRiddleTrainer({
               setBlindfoldFreezeBoard((v) => !v);
               setBlindfoldRevealedBoard(false);
             }}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
               blindfoldFreezeBoard
-                ? "border-violet-400/60 bg-violet-500/20 text-violet-200 shadow-sm shadow-violet-500/20"
-                : "border-slate-700/80 bg-[#0b1017] text-slate-300 hover:border-slate-600"
+                ? "border-violet-400/60 bg-violet-500/20 text-violet-200"
+                : "border-slate-800 bg-[#0b1017] text-slate-300 hover:border-slate-700"
             }`}
-            title="Congela as peças no tabuleiro enquanto você calcula toda a sequência mentalmente"
+            title="Congela o tabuleiro para visualizar a sequência completa mentalmente"
           >
             <Layers className="h-3.5 w-3.5" />
-            Visualizar Posição Final
+            <span className="hidden md:inline">Posição Final</span>
           </button>
         </div>
       </div>
 
-      {/* Filter Bar for Extracted Puzzles */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-[#0b1017] p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={openingFilter}
-            onChange={(e) => {
-              onOpeningFilterChange(e.target.value);
-              setCurrentIndex(0);
-            }}
-            aria-label="Filtrar por abertura"
-            className="rounded-lg border border-slate-700 bg-[#101620] px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:outline-none"
-          >
-            <option value="all">
-              Todas as Aberturas ({sourcePuzzles.length}
-              {isWarmup ? " prévias" : ""})
-            </option>
-            {openingFamilies.map(([fam, count]) => (
-              <option key={fam} value={fam}>
-                {fam} ({count})
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={severityFilter}
-            onChange={(e) => {
-              setSeverityFilter(e.target.value as "all" | "blunder" | "mistake");
-              setCurrentIndex(0);
-            }}
-            aria-label="Filtrar por severidade"
-            className="rounded-lg border border-slate-700 bg-[#101620] px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:outline-none"
-          >
-            <option value="all">Mistakes & Blunders (≥100 cp)</option>
-            <option value="blunder">Somente Blunders (≥200 cp)</option>
-            <option value="mistake">Somente Mistakes (100–199 cp)</option>
-          </select>
-
-          <select
-            value={colorFilter}
-            onChange={(e) => {
-              setColorFilter(e.target.value as "all" | PlayerColor);
-              setCurrentIndex(0);
-            }}
-            aria-label="Filtrar por cor"
-            className="rounded-lg border border-slate-700 bg-[#101620] px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:outline-none"
-          >
-            <option value="all">Brancas e Pretas</option>
-            <option value="white">Apenas Brancas</option>
-            <option value="black">Apenas Pretas</option>
-          </select>
-
-          <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
-            <input
-              type="checkbox"
-              checked={hideSolved}
+      {/* Collapsible Filter Bar (keeps chessboard right at the top!) */}
+      {(showFilters || activeFiltersCount > 0) && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-800/80 bg-[#0b1017] p-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={openingFilter}
               onChange={(e) => {
-                setHideSolved(e.target.checked);
+                onOpeningFilterChange(e.target.value);
                 setCurrentIndex(0);
               }}
-              className="h-3.5 w-3.5 rounded accent-emerald-500"
-            />
-            Ocultar resolvidos
-          </label>
-        </div>
+              aria-label="Filtrar por abertura"
+              className="rounded-lg border border-slate-700 bg-[#101620] px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:outline-none"
+            >
+              <option value="all">
+                Todas as Aberturas ({sourcePuzzles.length}
+                {isWarmup ? " prévias" : ""})
+              </option>
+              {openingFamilies.map(([fam, count]) => (
+                <option key={fam} value={fam}>
+                  {fam} ({count})
+                </option>
+              ))}
+            </select>
 
-        {/* Navigation through filtered puzzles (always visible, rotates across different games) */}
-        {filteredPuzzles.length > 0 && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={filteredPuzzles.length <= 1}
-              onClick={() => goToDifferentGame(-1)}
-              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
-              title="Desafio anterior (outra partida)"
+            <select
+              value={severityFilter}
+              onChange={(e) => {
+                setSeverityFilter(e.target.value as "all" | "blunder" | "mistake");
+                setCurrentIndex(0);
+              }}
+              aria-label="Filtrar por severidade"
+              className="rounded-lg border border-slate-700 bg-[#101620] px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:outline-none"
             >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="font-mono-chess text-xs text-slate-300">
-              {currentIndex + 1}/{filteredPuzzles.length}
-              <span className="ml-1.5 hidden text-[10px] text-slate-500 sm:inline">
-                ({distinctGamesCount} {distinctGamesCount === 1 ? "partida" : "partidas"})
-              </span>
-            </span>
-            <button
-              type="button"
-              disabled={filteredPuzzles.length <= 1}
-              onClick={() => goToDifferentGame(1)}
-              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:bg-slate-800 disabled:opacity-35"
-              title="Próximo desafio (outra partida)"
+              <option value="all">Mistakes & Blunders (≥100 cp)</option>
+              <option value="blunder">Somente Blunders (≥200 cp)</option>
+              <option value="mistake">Somente Mistakes (100–199 cp)</option>
+            </select>
+
+            <select
+              value={colorFilter}
+              onChange={(e) => {
+                setColorFilter(e.target.value as "all" | PlayerColor);
+                setCurrentIndex(0);
+              }}
+              aria-label="Filtrar por cor"
+              className="rounded-lg border border-slate-700 bg-[#101620] px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-cyan-500 focus:outline-none"
             >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+              <option value="all">Brancas e Pretas</option>
+              <option value="white">Apenas Brancas</option>
+              <option value="black">Apenas Pretas</option>
+            </select>
+
+            <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
+              <input
+                type="checkbox"
+                checked={hideSolved}
+                onChange={(e) => {
+                  setHideSolved(e.target.checked);
+                  setCurrentIndex(0);
+                }}
+                className="h-3.5 w-3.5 rounded accent-emerald-500"
+              />
+              Ocultar resolvidos
+            </label>
           </div>
-        )}
-      </div>
+
+          {activeFiltersCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpeningFilterChange("all");
+                setSeverityFilter("all");
+                setColorFilter("all");
+                setHideSolved(false);
+              }}
+              className="rounded-lg px-2 py-1 text-[11px] font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            >
+              Limpar
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Empty state if filter matches 0 out of existing puzzles */}
       {!activePuzzle ? (
