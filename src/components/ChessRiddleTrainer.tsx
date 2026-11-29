@@ -413,7 +413,7 @@ export function ChessRiddleTrainer({
       setBlindfoldRevealedBoard(false);
       setFeedback({
         tone: "neutral",
-        text: `Calcule a linha completa (${puzzle.solutionUci.length} semi-lances). Na partida você jogou ${puzzle.userMistakeSan} (-${puzzle.cpLoss} cp).`,
+        text: `Calcule a linha completa (${puzzle.solutionUci.length} semi-lances). Na partida você jogou ${puzzle.userMistakeSan} (${formatEval(puzzle.evalBeforeWhiteCp)} → ${formatEval(puzzle.evalAfterMistakeWhiteCp)}).`,
       });
     },
     [clearExploreState]
@@ -867,7 +867,7 @@ export function ChessRiddleTrainer({
         setWrongAttempts((n) => n + 1);
         setFeedback({
           tone: "warning",
-          text: `Atenção! ${moved.san} foi exatamente o ${activePuzzle.severity} que você jogou na partida (-${activePuzzle.cpLoss} cp). Recalcule!`,
+          text: `Atenção! ${moved.san} foi exatamente o ${activePuzzle.severity} que você jogou na partida (${formatEval(activePuzzle.evalBeforeWhiteCp)} → ${formatEval(activePuzzle.evalAfterMistakeWhiteCp)}). Recalcule!`,
         });
         return false;
       }
@@ -1198,8 +1198,8 @@ export function ChessRiddleTrainer({
         </div>
       </div>
 
-      {/* Collapsible Filter Bar (keeps chessboard right at the top!) */}
-      {(showFilters || activeFiltersCount > 0) && (
+      {/* Collapsible Filter Bar (can always be collapsed even when filters are active!) */}
+      {showFilters && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-800/80 bg-[#0b1017] p-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -1525,7 +1525,8 @@ export function ChessRiddleTrainer({
                         {activePuzzle.userColor === "white" ? "." : "..."} {activePuzzle.userMistakeSan}
                       </strong>{" "}
                       <span className="font-mono-chess text-rose-300/90">
-                        (-{activePuzzle.cpLoss} cp)
+                        ({formatEval(activePuzzle.evalBeforeWhiteCp)} →{" "}
+                        {formatEval(activePuzzle.evalAfterMistakeWhiteCp)})
                       </span>
                     </span>
                   ) : (
@@ -1562,11 +1563,19 @@ export function ChessRiddleTrainer({
                   )}
                 </div>
 
-                {!isWarmup && (
-                  <span className="font-mono-chess text-[10px] text-slate-500">
-                    {formatPuzzleDate(activePuzzle.endTime)}
-                  </span>
-                )}
+                <div className="flex items-center gap-2 font-mono-chess text-[10px]">
+                  {isFinished && (
+                    <span className="text-rose-300/90">
+                      {formatEval(activePuzzle.evalBeforeWhiteCp)} →{" "}
+                      {formatEval(activePuzzle.evalAfterMistakeWhiteCp)}
+                    </span>
+                  )}
+                  {!isWarmup && (
+                    <span className="text-slate-500">
+                      {formatPuzzleDate(activePuzzle.endTime)}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1699,7 +1708,8 @@ export function ChessRiddleTrainer({
                           : "bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/40"
                       }`}
                     >
-                      {activePuzzle.severity} (-{activePuzzle.cpLoss} cp)
+                      {activePuzzle.severity} ({formatEval(activePuzzle.evalBeforeWhiteCp)} →{" "}
+                      {formatEval(activePuzzle.evalAfterMistakeWhiteCp)})
                     </span>
                     <span className="font-mono-chess rounded bg-slate-800 px-1.5 py-0.5 text-xs font-semibold text-cyan-300">
                       {activePuzzle.eco}
