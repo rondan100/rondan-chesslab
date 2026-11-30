@@ -705,16 +705,35 @@ export function ChessRiddleTrainer({
     return [];
   }, [activePuzzle, analyzedMap]);
 
-  // Move-by-move tactical & positional ideas for Stockfish's principal variation
-  const explainedPv = useMemo(() => {
-    if (!activePuzzle) return [];
+  // Holistic Level-1 tactical & positional analysis connecting every move to the global solution
+  const explainedSolution = useMemo(() => {
+    if (!activePuzzle) return null;
+    const officialGame = analyzedMap[activePuzzle.gameId];
+    let mistakeRefutationUci: string[] | undefined;
+    if (officialGame?.moves?.length) {
+      const mistakeIdx = officialGame.moves.findIndex((m) => m.ply === activePuzzle.ply);
+      const refMove = mistakeIdx >= 0 ? officialGame.moves[mistakeIdx + 1] : undefined;
+      if (refMove?.pvUci?.length) {
+        mistakeRefutationUci = refMove.pvUci;
+      }
+    }
+
     return explainPrincipalVariation({
       fen: activePuzzle.fen,
       solutionUci: activePuzzle.solutionUci,
       startMoveNumber: activePuzzle.moveNumber,
       userColor: activePuzzle.userColor,
+      userMistakeSan: activePuzzle.userMistakeSan,
+      userMistakeUci: activePuzzle.userMistakeUci,
+      mistakeRefutationUci,
+      evalBeforeWhiteCp: activePuzzle.evalBeforeWhiteCp,
+      evalAfterMistakeWhiteCp: activePuzzle.evalAfterMistakeWhiteCp,
+      evalBestWhiteCp: activePuzzle.evalBestWhiteCp,
+      mateIn: activePuzzle.mateIn,
     });
-  }, [activePuzzle]);
+  }, [activePuzzle, analyzedMap]);
+
+  const explainedPv = explainedSolution?.steps ?? [];
 
   // Leave board completely free at the starting position of the puzzle (after finishing)
   const handleFreeFromStart = useCallback(() => {
@@ -1597,9 +1616,36 @@ export function ChessRiddleTrainer({
               </div>
             </div>
 
-            {/* Stockfish Principal Variation + Move Ideas right below the board (hidden until solved/revealed) */}
-            {isFinished && explainedPv.length > 0 && (
+            {/* Stockfish Principal Variation + Holistic Global Idea right below the board (hidden until solved/revealed) */}
+            {isFinished && explainedSolution && explainedPv.length > 0 && (
               <div className="mt-2.5 rounded-xl border border-emerald-500/30 bg-emerald-950/15 p-3 text-xs">
+                {/* Global Idea Summary Banner */}
+                <div className="mb-2.5 rounded-lg border border-emerald-500/25 bg-[#0b1017]/90 p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/35">
+                        Ideia Global: {explainedSolution.globalTheme}
+                      </span>
+                      {explainedSolution.materialOutcome && (
+                        <span className="font-mono-chess rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+                          {explainedSolution.materialOutcome}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono-chess text-[11px] font-semibold text-emerald-300">
+                      Eval: {formatEval(activePuzzle.evalBestWhiteCp, activePuzzle.mateIn)}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-200">
+                    {explainedSolution.globalSummary}
+                  </p>
+                  {explainedSolution.mistakeWhyFailed && (
+                    <p className="mt-1 text-[11px] leading-relaxed text-rose-300/90">
+                      ↳ {explainedSolution.mistakeWhyFailed}
+                    </p>
+                  )}
+                </div>
+
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
@@ -1641,9 +1687,6 @@ export function ChessRiddleTrainer({
                       );
                     })}
                   </div>
-                  <span className="font-mono-chess text-[11px] text-emerald-300">
-                    Eval: {formatEval(activePuzzle.evalBestWhiteCp, activePuzzle.mateIn)}
-                  </span>
                 </div>
 
                 {/* Clickable move-by-move ideas directly alongside the board */}
@@ -2028,41 +2071,54 @@ export function ChessRiddleTrainer({
                   </div>
 
                   {/* Step-by-step tactical ideas inside the Variation Tree (hidden until finished) */}
-                  {isFinished && explainedPv.length > 0 && (
-                    <div className="mt-3 space-y-1.5 border-t border-emerald-500/20 pt-2.5">
-                      {explainedPv.map((step) => {
-                        const isActive =
-                          replayPly === step.plyIndex + 1 && exploreHistory.length === 0;
-                        return (
-                          <button
-                            key={`tree-idea-${step.plyIndex}`}
-                            type="button"
-                            onClick={() => handleSelectTreeNode(step.plyIndex + 1)}
-                            className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
-                              isActive
-                                ? "bg-emerald-500/15 ring-1 ring-emerald-400/50"
-                                : "hover:bg-slate-800/50"
-                            }`}
-                          >
-                            <span
-                              className={`mt-0.5 shrink-0 font-mono-chess font-bold ${
-                                step.isUserMove ? "text-emerald-300" : "text-cyan-300"
+                  {isFinished && explainedSolution && explainedPv.length > 0 && (
+                    <div className="mt-3 space-y-2 border-t border-emerald-500/20 pt-2.5">
+                      <div className="rounded-lg bg-[#0b1017]/80 px-2.5 py-2 text-[11px] leading-snug text-slate-200">
+                        <span className="font-bold text-emerald-300">
+                          {explainedSolution.globalTheme}:{" "}
+                        </span>
+                        {explainedSolution.globalSummary}
+                        {explainedSolution.mistakeWhyFailed && (
+                          <div className="mt-1 text-rose-300/90">
+                            ↳ {explainedSolution.mistakeWhyFailed}
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        {explainedPv.map((step) => {
+                          const isActive =
+                            replayPly === step.plyIndex + 1 && exploreHistory.length === 0;
+                          return (
+                            <button
+                              key={`tree-idea-${step.plyIndex}`}
+                              type="button"
+                              onClick={() => handleSelectTreeNode(step.plyIndex + 1)}
+                              className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
+                                isActive
+                                  ? "bg-emerald-500/15 ring-1 ring-emerald-400/50"
+                                  : "hover:bg-slate-800/50"
                               }`}
                             >
-                              {step.side === "white"
-                                ? `${step.moveNumber}.`
-                                : `${step.moveNumber}...`}
-                              {step.san}
-                            </span>
-                            <span className="leading-snug text-slate-300">
-                              <strong className="mr-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                [{step.tag}]
-                              </strong>
-                              {step.idea}
-                            </span>
-                          </button>
-                        );
-                      })}
+                              <span
+                                className={`mt-0.5 shrink-0 font-mono-chess font-bold ${
+                                  step.isUserMove ? "text-emerald-300" : "text-cyan-300"
+                                }`}
+                              >
+                                {step.side === "white"
+                                  ? `${step.moveNumber}.`
+                                  : `${step.moveNumber}...`}
+                                {step.san}
+                              </span>
+                              <span className="leading-snug text-slate-300">
+                                <strong className="mr-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                  [{step.tag}]
+                                </strong>
+                                {step.idea}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
