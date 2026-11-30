@@ -12,6 +12,8 @@ import {
   RotateCcw,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   CheckCircle2,
   XCircle,
   GitBranch,
@@ -285,6 +287,7 @@ export function ChessRiddleTrainer({
   const [colorFilter, setColorFilter] = useState<"all" | PlayerColor>("all");
   const [hideSolved, setHideSolved] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [showGlobalIdea, setShowGlobalIdea] = useState(false);
 
   // Blindfold & display toggles
   const [blindfoldHideRecent, setBlindfoldHideRecent] = useState(false);
@@ -1616,36 +1619,10 @@ export function ChessRiddleTrainer({
               </div>
             </div>
 
-            {/* Stockfish Principal Variation + Holistic Global Idea right below the board (hidden until solved/revealed) */}
+            {/* Stockfish Principal Variation + Collapsible Global Idea right below the board (hidden until solved/revealed) */}
             {isFinished && explainedSolution && explainedPv.length > 0 && (
               <div className="mt-2.5 rounded-xl border border-emerald-500/30 bg-emerald-950/15 p-3 text-xs">
-                {/* Global Idea Summary Banner */}
-                <div className="mb-2.5 rounded-lg border border-emerald-500/25 bg-[#0b1017]/90 p-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/35">
-                        Ideia Global: {explainedSolution.globalTheme}
-                      </span>
-                      {explainedSolution.materialOutcome && (
-                        <span className="font-mono-chess rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
-                          {explainedSolution.materialOutcome}
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-mono-chess text-[11px] font-semibold text-emerald-300">
-                      Eval: {formatEval(activePuzzle.evalBestWhiteCp, activePuzzle.mateIn)}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-200">
-                    {explainedSolution.globalSummary}
-                  </p>
-                  {explainedSolution.mistakeWhyFailed && (
-                    <p className="mt-1 text-[11px] leading-relaxed text-rose-300/90">
-                      ↳ {explainedSolution.mistakeWhyFailed}
-                    </p>
-                  )}
-                </div>
-
+                {/* Compact Line Row + Collapsible Ideia Global Toggle */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
@@ -1687,57 +1664,104 @@ export function ChessRiddleTrainer({
                       );
                     })}
                   </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono-chess text-[11px] font-semibold text-emerald-300">
+                      {formatEval(activePuzzle.evalBestWhiteCp, activePuzzle.mateIn)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowGlobalIdea((v) => !v)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                        showGlobalIdea
+                          ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
+                          : "border-emerald-500/35 bg-[#0b1017] text-emerald-300 hover:bg-emerald-500/15"
+                      }`}
+                    >
+                      <span>Ideia Global</span>
+                      {showGlobalIdea ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
-                {/* Clickable move-by-move ideas directly alongside the board */}
-                <div className="mt-2.5 space-y-1.5 border-t border-emerald-500/20 pt-2">
-                  {explainedPv.map((step) => {
-                    const isActive =
-                      replayPly === step.plyIndex + 1 && exploreHistory.length === 0;
-                    return (
-                      <button
-                        key={`board-idea-${step.plyIndex}`}
-                        type="button"
-                        onClick={() => handleSelectTreeNode(step.plyIndex + 1)}
-                        className={`flex w-full items-start gap-2 rounded-lg border px-2.5 py-1.5 text-left transition ${
-                          isActive
-                            ? "border-emerald-400/60 bg-emerald-500/15"
-                            : "border-slate-800/80 bg-[#0b1017]/80 hover:border-emerald-500/35 hover:bg-slate-800/50"
-                        }`}
-                      >
-                        <span
-                          className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 font-mono-chess text-[11px] font-bold ${
-                            isActive
-                              ? "bg-emerald-500 text-slate-950"
-                              : step.isUserMove
-                              ? "bg-emerald-500/20 text-emerald-200"
-                              : "bg-cyan-500/20 text-cyan-200"
-                          }`}
-                        >
-                          {step.side === "white"
-                            ? `${step.moveNumber}.`
-                            : `${step.moveNumber}...`}
-                          {step.san}
+                {/* Collapsible Global Idea + Move-by-Move Explanation */}
+                {showGlobalIdea && (
+                  <div className="mt-2.5 space-y-2 border-t border-emerald-500/20 pt-2.5">
+                    <div className="rounded-lg border border-emerald-500/25 bg-[#0b1017]/90 p-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/35">
+                          {explainedSolution.globalTheme}
                         </span>
-                        <div className="min-w-0 flex-1 text-[11px] leading-snug">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                        {explainedSolution.materialOutcome && (
+                          <span className="font-mono-chess rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+                            {explainedSolution.materialOutcome}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-200">
+                        {explainedSolution.globalSummary}
+                      </p>
+                      {explainedSolution.mistakeWhyFailed && (
+                        <p className="mt-1 text-[11px] leading-relaxed text-rose-300/90">
+                          ↳ {explainedSolution.mistakeWhyFailed}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {explainedPv.map((step) => {
+                        const isActive =
+                          replayPly === step.plyIndex + 1 && exploreHistory.length === 0;
+                        return (
+                          <button
+                            key={`board-idea-${step.plyIndex}`}
+                            type="button"
+                            onClick={() => handleSelectTreeNode(step.plyIndex + 1)}
+                            className={`flex w-full items-start gap-2 rounded-lg border px-2.5 py-1.5 text-left transition ${
+                              isActive
+                                ? "border-emerald-400/60 bg-emerald-500/15"
+                                : "border-slate-800/80 bg-[#0b1017]/80 hover:border-emerald-500/35 hover:bg-slate-800/50"
+                            }`}
+                          >
                             <span
-                              className={`text-[10px] font-bold uppercase tracking-wide ${
-                                step.isUserMove ? "text-emerald-300" : "text-cyan-300"
+                              className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 font-mono-chess text-[11px] font-bold ${
+                                isActive
+                                  ? "bg-emerald-500 text-slate-950"
+                                  : step.isUserMove
+                                  ? "bg-emerald-500/20 text-emerald-200"
+                                  : "bg-cyan-500/20 text-cyan-200"
                               }`}
                             >
-                              {step.isUserMove ? "Você" : "Stockfish"}
+                              {step.side === "white"
+                                ? `${step.moveNumber}.`
+                                : `${step.moveNumber}...`}
+                              {step.san}
                             </span>
-                            <span className="rounded bg-slate-800 px-1.5 py-0.2 text-[10px] font-medium text-slate-300">
-                              {step.tag}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-slate-300">{step.idea}</p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                            <div className="min-w-0 flex-1 text-[11px] leading-snug">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`text-[10px] font-bold uppercase tracking-wide ${
+                                    step.isUserMove ? "text-emerald-300" : "text-cyan-300"
+                                  }`}
+                                >
+                                  {step.isUserMove ? "Você" : "Stockfish"}
+                                </span>
+                                <span className="rounded bg-slate-800 px-1.5 py-0.2 text-[10px] font-medium text-slate-300">
+                                  {step.tag}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-slate-300">{step.idea}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1981,145 +2005,6 @@ export function ChessRiddleTrainer({
                     <p className="mt-1 text-[11px] opacity-75">
                       Tentativas incorretas nesta posição: {wrongAttempts}
                     </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Variation Tree Panel */}
-              <div className="rounded-xl border border-slate-800 bg-[#0b1017] p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300">
-                    <GitBranch className="h-4 w-4 text-emerald-400" />
-                    Árvore de Variantes
-                  </h4>
-                  {isFinished && (
-                    <span className="text-[11px] text-slate-400">
-                      Clique nos nós ou mova no tabuleiro
-                    </span>
-                  )}
-                </div>
-
-                {/* Branch 1: Mistake played in real game */}
-                <div className="rounded-lg border border-rose-500/25 bg-rose-950/20 p-2.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-rose-300">
-                      ✗ Jogado na partida ({activePuzzle.moveNumber}
-                      {activePuzzle.userColor === "white" ? "." : "..."}):{" "}
-                      <span className="font-mono-chess text-rose-200">
-                        {activePuzzle.userMistakeSan}
-                      </span>
-                    </span>
-                    <span className="font-mono-chess text-[11px] text-rose-300">
-                      {formatEval(activePuzzle.evalBeforeWhiteCp)} →{" "}
-                      {formatEval(activePuzzle.evalAfterMistakeWhiteCp)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Branch 2: Principal Variation */}
-                <div className="mt-2.5 rounded-lg border border-emerald-500/25 bg-emerald-950/15 p-2.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-emerald-300">
-                      ✓ Linha Principal Stockfish
-                    </span>
-                    <span className="font-mono-chess text-[11px] text-emerald-300">
-                      {isFinished
-                        ? `Eval: ${formatEval(activePuzzle.evalBestWhiteCp, activePuzzle.mateIn)}`
-                        : "Oculta até concluir"}
-                    </span>
-                  </div>
-
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono-chess">
-                    {isFinished && (
-                      <button
-                        type="button"
-                        onClick={() => handleSelectTreeNode(0)}
-                        className={`rounded px-2 py-1 text-[11px] transition ${
-                          replayPly === 0 && exploreHistory.length === 0
-                            ? "bg-emerald-500 text-slate-950 font-bold"
-                            : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                        }`}
-                      >
-                        Início
-                      </button>
-                    )}
-
-                    {activePuzzle.solutionSan.map((san, idx) => {
-                      const visible = idx < stepIndex || isFinished;
-                      const clickable = isFinished;
-                      const isActiveNode =
-                        replayPly === idx + 1 && exploreHistory.length === 0;
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          disabled={!clickable}
-                          onClick={() => clickable && handleSelectTreeNode(idx + 1)}
-                          className={`rounded px-2 py-1 text-[11px] transition ${
-                            isActiveNode
-                              ? "bg-emerald-500 font-bold text-slate-950"
-                              : visible
-                              ? "bg-slate-800/90 text-slate-100 hover:bg-slate-700"
-                              : "bg-slate-900 text-slate-600"
-                          }`}
-                        >
-                          {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : ""}
-                          {visible ? san : "•••"}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Step-by-step tactical ideas inside the Variation Tree (hidden until finished) */}
-                  {isFinished && explainedSolution && explainedPv.length > 0 && (
-                    <div className="mt-3 space-y-2 border-t border-emerald-500/20 pt-2.5">
-                      <div className="rounded-lg bg-[#0b1017]/80 px-2.5 py-2 text-[11px] leading-snug text-slate-200">
-                        <span className="font-bold text-emerald-300">
-                          {explainedSolution.globalTheme}:{" "}
-                        </span>
-                        {explainedSolution.globalSummary}
-                        {explainedSolution.mistakeWhyFailed && (
-                          <div className="mt-1 text-rose-300/90">
-                            ↳ {explainedSolution.mistakeWhyFailed}
-                          </div>
-                        )}
-                      </div>
-                      <div className="space-y-1">
-                        {explainedPv.map((step) => {
-                          const isActive =
-                            replayPly === step.plyIndex + 1 && exploreHistory.length === 0;
-                          return (
-                            <button
-                              key={`tree-idea-${step.plyIndex}`}
-                              type="button"
-                              onClick={() => handleSelectTreeNode(step.plyIndex + 1)}
-                              className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
-                                isActive
-                                  ? "bg-emerald-500/15 ring-1 ring-emerald-400/50"
-                                  : "hover:bg-slate-800/50"
-                              }`}
-                            >
-                              <span
-                                className={`mt-0.5 shrink-0 font-mono-chess font-bold ${
-                                  step.isUserMove ? "text-emerald-300" : "text-cyan-300"
-                                }`}
-                              >
-                                {step.side === "white"
-                                  ? `${step.moveNumber}.`
-                                  : `${step.moveNumber}...`}
-                                {step.san}
-                              </span>
-                              <span className="leading-snug text-slate-300">
-                                <strong className="mr-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                  [{step.tag}]
-                                </strong>
-                                {step.idea}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
                   )}
                 </div>
               </div>

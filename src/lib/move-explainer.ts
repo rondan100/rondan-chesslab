@@ -612,8 +612,11 @@ function explainSinglePlyFallback(params: {
   }
 
   if (givesCheck) {
-    const forkTarget = nonKingHighTargets[0] ?? overloadedTarget ?? nonKingPieceTargets[0];
-    if (directChecksKing && forkTarget) {
+    const forkTarget =
+      nonKingHighTargets.find((t) => t.type !== "p") ??
+      overloadedTarget ??
+      nonKingPieceTargets[0];
+    if (directChecksKing && forkTarget && !isRecapture && !nextRecapturesHere) {
       return {
         tag: "Xeque + Garfo",
         idea: `Dá xeque em ${move.to} e ataca simultaneamente ${PIECE_ARTICLES[forkTarget.type]} em ${forkTarget.square}, ganhando tempo e material.`,
@@ -987,41 +990,70 @@ export function explainPrincipalVariation(params: ExplainSolutionParams): Explai
         }
       }
 
-      // A4. Decoy / Attraction (Atração):
-      // mI draws mOpp onto mOpp.to (often a sacrifice), and mNext directly attacks/captures mOpp.to!
+      // A4. Decoy / Attraction (Atração) vs. Equal-Piece Trade (Troca Forçada):
+      // mI draws mOpp onto mOpp.to, and mNext directly attacks/captures mOpp.to!
       const nextHitsDecoySq =
         mNext.to === mOpp.to || pieceOnSquareControls(sNext.boardAfter, mNext.to, mOpp.to);
 
       if (nextHitsDecoySq && mOpp.to === mI.to && !causalOverrides.has(i)) {
-        const isSacrifice =
-          PIECE_VALUES[mI.piece] > (mI.captured ? PIECE_VALUES[mI.captured] : 0) + 1;
-        const mNextTargets = getAttackedEnemyPieces(sNext.boardAfter, mNext.to, userColorShort);
-        const secondTarget = mNextTargets.find((t) => t.square !== mOpp.to && t.value >= 3);
+        const isEqualTrade =
+          mNext.to === mOpp.to &&
+          Boolean(mNext.captured) &&
+          PIECE_VALUES[mNext.captured!] === PIECE_VALUES[mI.piece] &&
+          !mI.captured;
 
-        causalOverrides.set(i, {
-          tag: isSacrifice ? "Sacrifício de atração" : "Atração tática",
-          themeLabel: isSacrifice ? "Sacrifício de Atração" : "Tema de Atração",
-          idea: `${isSacrifice ? "Sacrifica" : "Joga"} ${PIECE_ARTICLES[mI.piece]} em ${mI.to} para atrair ${PIECE_ARTICLES[mOpp.piece]} ${fem(
-            mOpp.piece,
-            "adversário",
-            "adversária"
-          )} para ${mOpp.to}, preparando ${mNext.san}${
-            secondTarget ? ` (atacando também ${PIECE_ARTICLES[secondTarget.type]} em ${secondTarget.square})` : ""
-          }.`,
-        });
-        if (mNext.to === mOpp.to && mNext.captured && !causalOverrides.has(i + 2)) {
-          causalOverrides.set(i + 2, {
-            tag: "Conclusão da atração",
-            idea: `Captura ${PIECE_ARTICLES[mNext.captured]} que foi ${fem(
-              mNext.captured,
-              "atraído",
-              "atraída"
-            )} para ${mOpp.to}, concretizando o golpe iniciado com ${mI.san}.`,
+        if (isEqualTrade) {
+          causalOverrides.set(i, {
+            tag: "Troca forçada",
+            themeLabel: "Simplificação / Troca",
+            idea: `Propõe a troca de ${PIECE_NAMES[mI.piece]}s em ${mI.to} (${mOpp.san} ${mNext.san}) para aliviar a pressão e simplificar a posição.`,
           });
-        }
-        if (!detectedGlobalTheme) {
-          detectedGlobalTheme = isSacrifice ? "Sacrifício de Atração" : "Atração Tática";
-          globalCausalClause = `${mI.san} atrai ${PIECE_ARTICLES[mOpp.piece]} para ${mOpp.to} preparando ${mNext.san}`;
+          if (!causalOverrides.has(i + 2)) {
+            causalOverrides.set(i + 2, {
+              tag: "Recaptura",
+              idea: `Conclui a troca em ${mOpp.to} capturando ${PIECE_ARTICLES[mNext.captured!]} e estabilizando o jogo.`,
+            });
+          }
+          if (!detectedGlobalTheme) {
+            detectedGlobalTheme = "Simplificação & Defesa";
+            globalCausalClause = `${mI.san} propõe a troca em ${mI.to} (${mOpp.san} ${mNext.san}) para neutralizar o ataque adversário`;
+          }
+        } else {
+          const isSacrifice =
+            PIECE_VALUES[mI.piece] > (mI.captured ? PIECE_VALUES[mI.captured] : 0) + 1 &&
+            !(
+              mNext.to === mOpp.to &&
+              mNext.captured &&
+              PIECE_VALUES[mNext.captured] >= PIECE_VALUES[mI.piece]
+            );
+          const mNextTargets = getAttackedEnemyPieces(sNext.boardAfter, mNext.to, userColorShort);
+          const secondTarget = mNextTargets.find((t) => t.square !== mOpp.to && t.value >= 3);
+
+          causalOverrides.set(i, {
+            tag: isSacrifice ? "Sacrifício de atração" : "Atração tática",
+            themeLabel: isSacrifice ? "Sacrifício de Atração" : "Tema de Atração",
+            idea: `${isSacrifice ? "Sacrifica" : "Joga"} ${PIECE_ARTICLES[mI.piece]} em ${mI.to} para atrair ${PIECE_ARTICLES[mOpp.piece]} ${fem(
+              mOpp.piece,
+              "adversário",
+              "adversária"
+            )} para ${mOpp.to}, preparando ${mNext.san}${
+              secondTarget ? ` (atacando também ${PIECE_ARTICLES[secondTarget.type]} em ${secondTarget.square})` : ""
+            }.`,
+          });
+          if (mNext.to === mOpp.to && mNext.captured && !causalOverrides.has(i + 2)) {
+            causalOverrides.set(i + 2, {
+              tag: "Conclusão da atração",
+              idea: `Captura ${PIECE_ARTICLES[mNext.captured]} que foi ${fem(
+                mNext.captured,
+                "atraído",
+                "atraída"
+              )} para ${mOpp.to}, concretizando o golpe iniciado com ${mI.san}.`,
+            });
+          }
+          if (!detectedGlobalTheme) {
+            detectedGlobalTheme = isSacrifice ? "Sacrifício de Atração" : "Atração Tática";
+            globalCausalClause = `${mI.san} atrai ${PIECE_ARTICLES[mOpp.piece]} para ${mOpp.to} preparando ${mNext.san}`;
+          }
         }
       }
     }
