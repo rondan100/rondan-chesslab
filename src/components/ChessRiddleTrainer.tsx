@@ -39,6 +39,7 @@ import {
   saveSoundPreference,
   type SoundMoveLike,
 } from "@/lib/chess-sounds";
+import { explainPrincipalVariation } from "@/lib/move-explainer";
 
 interface ChessRiddleTrainerProps {
   puzzles: TacticalPuzzle[];
@@ -704,6 +705,17 @@ export function ChessRiddleTrainer({
     return [];
   }, [activePuzzle, analyzedMap]);
 
+  // Move-by-move tactical & positional ideas for Stockfish's principal variation
+  const explainedPv = useMemo(() => {
+    if (!activePuzzle) return [];
+    return explainPrincipalVariation({
+      fen: activePuzzle.fen,
+      solutionUci: activePuzzle.solutionUci,
+      startMoveNumber: activePuzzle.moveNumber,
+      userColor: activePuzzle.userColor,
+    });
+  }, [activePuzzle]);
+
   // Leave board completely free at the starting position of the puzzle (after finishing)
   const handleFreeFromStart = useCallback(() => {
     if (!activePuzzle || !isFinished) return;
@@ -956,11 +968,17 @@ export function ChessRiddleTrainer({
 
     if (!activePuzzle) return { customSquareStyles: styles, customArrows: arrows };
 
-    // Highlight last move in Free Exploration Mode
+    // Highlight last move in Free Exploration Mode, PV step replay, or active solving
     if (isFinished && exploreHistory.length > 0) {
       const last = exploreHistory[exploreHistory.length - 1].uci;
       styles[last.slice(0, 2)] = { backgroundColor: "rgba(139, 92, 246, 0.32)" };
       styles[last.slice(2, 4)] = { backgroundColor: "rgba(139, 92, 246, 0.48)" };
+    } else if (isFinished && replayPly !== null && replayPly > 0) {
+      const uci = activePuzzle.solutionUci[replayPly - 1];
+      if (uci && uci.length >= 4) {
+        styles[uci.slice(0, 2)] = { backgroundColor: "rgba(16, 185, 129, 0.28)" };
+        styles[uci.slice(2, 4)] = { backgroundColor: "rgba(16, 185, 129, 0.45)" };
+      }
     } else if (!isBlindfoldActive && playedHistoryUci.length > 0 && replayPly === null) {
       const last = playedHistoryUci[playedHistoryUci.length - 1];
       styles[last.slice(0, 2)] = { backgroundColor: "rgba(6, 182, 212, 0.28)" };
@@ -1579,6 +1597,107 @@ export function ChessRiddleTrainer({
               </div>
             </div>
 
+            {/* Stockfish Principal Variation + Move Ideas right below the board (hidden until solved/revealed) */}
+            {isFinished && explainedPv.length > 0 && (
+              <div className="mt-2.5 rounded-xl border border-emerald-500/30 bg-emerald-950/15 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                      <GitBranch className="h-3.5 w-3.5 text-emerald-400" />
+                      Linha Stockfish:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTreeNode(0)}
+                      className={`font-mono-chess rounded px-1.5 py-0.5 text-[11px] transition ${
+                        replayPly === 0 && exploreHistory.length === 0
+                          ? "bg-emerald-500 font-bold text-slate-950"
+                          : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                      }`}
+                    >
+                      Início
+                    </button>
+                    {explainedPv.map((step) => {
+                      const isActive =
+                        replayPly === step.plyIndex + 1 && exploreHistory.length === 0;
+                      return (
+                        <button
+                          key={step.plyIndex}
+                          type="button"
+                          onClick={() => handleSelectTreeNode(step.plyIndex + 1)}
+                          className={`font-mono-chess rounded px-1.5 py-0.5 text-[11px] transition ${
+                            isActive
+                              ? "bg-emerald-500 font-bold text-slate-950"
+                              : "bg-slate-800/90 text-slate-100 hover:bg-slate-700"
+                          }`}
+                        >
+                          {step.side === "white"
+                            ? `${step.moveNumber}. `
+                            : step.plyIndex === 0
+                            ? `${step.moveNumber}... `
+                            : ""}
+                          {step.san}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="font-mono-chess text-[11px] text-emerald-300">
+                    Eval: {formatEval(activePuzzle.evalBestWhiteCp, activePuzzle.mateIn)}
+                  </span>
+                </div>
+
+                {/* Clickable move-by-move ideas directly alongside the board */}
+                <div className="mt-2.5 space-y-1.5 border-t border-emerald-500/20 pt-2">
+                  {explainedPv.map((step) => {
+                    const isActive =
+                      replayPly === step.plyIndex + 1 && exploreHistory.length === 0;
+                    return (
+                      <button
+                        key={`board-idea-${step.plyIndex}`}
+                        type="button"
+                        onClick={() => handleSelectTreeNode(step.plyIndex + 1)}
+                        className={`flex w-full items-start gap-2 rounded-lg border px-2.5 py-1.5 text-left transition ${
+                          isActive
+                            ? "border-emerald-400/60 bg-emerald-500/15"
+                            : "border-slate-800/80 bg-[#0b1017]/80 hover:border-emerald-500/35 hover:bg-slate-800/50"
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 font-mono-chess text-[11px] font-bold ${
+                            isActive
+                              ? "bg-emerald-500 text-slate-950"
+                              : step.isUserMove
+                              ? "bg-emerald-500/20 text-emerald-200"
+                              : "bg-cyan-500/20 text-cyan-200"
+                          }`}
+                        >
+                          {step.side === "white"
+                            ? `${step.moveNumber}.`
+                            : `${step.moveNumber}...`}
+                          {step.san}
+                        </span>
+                        <div className="min-w-0 flex-1 text-[11px] leading-snug">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`text-[10px] font-bold uppercase tracking-wide ${
+                                step.isUserMove ? "text-emerald-300" : "text-cyan-300"
+                              }`}
+                            >
+                              {step.isUserMove ? "Você" : "Stockfish"}
+                            </span>
+                            <span className="rounded bg-slate-800 px-1.5 py-0.2 text-[10px] font-medium text-slate-300">
+                              {step.tag}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-slate-300">{step.idea}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Free Exploration Move Trail */}
             {isFinished && exploreHistory.length > 0 && (
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-violet-500/25 bg-[#0b1017] px-3 py-2 text-[11px]">
@@ -1907,6 +2026,45 @@ export function ChessRiddleTrainer({
                       );
                     })}
                   </div>
+
+                  {/* Step-by-step tactical ideas inside the Variation Tree (hidden until finished) */}
+                  {isFinished && explainedPv.length > 0 && (
+                    <div className="mt-3 space-y-1.5 border-t border-emerald-500/20 pt-2.5">
+                      {explainedPv.map((step) => {
+                        const isActive =
+                          replayPly === step.plyIndex + 1 && exploreHistory.length === 0;
+                        return (
+                          <button
+                            key={`tree-idea-${step.plyIndex}`}
+                            type="button"
+                            onClick={() => handleSelectTreeNode(step.plyIndex + 1)}
+                            className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
+                              isActive
+                                ? "bg-emerald-500/15 ring-1 ring-emerald-400/50"
+                                : "hover:bg-slate-800/50"
+                            }`}
+                          >
+                            <span
+                              className={`mt-0.5 shrink-0 font-mono-chess font-bold ${
+                                step.isUserMove ? "text-emerald-300" : "text-cyan-300"
+                              }`}
+                            >
+                              {step.side === "white"
+                                ? `${step.moveNumber}.`
+                                : `${step.moveNumber}...`}
+                              {step.san}
+                            </span>
+                            <span className="leading-snug text-slate-300">
+                              <strong className="mr-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                [{step.tag}]
+                              </strong>
+                              {step.idea}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
